@@ -6,6 +6,7 @@ import { useState } from 'react';
 export default function AdminPage() {
   const [key, setKey] = useState('');
   const [name, setName] = useState('테스트유저');
+  const [room, setRoom] = useState('main');
   const [result, setResult] = useState('관리자 인증키와 유저 이름을 입력하세요.');
   const [loading, setLoading] = useState(false);
 
@@ -28,6 +29,7 @@ export default function AdminPage() {
         body: JSON.stringify({
           action,
           displayName: name.trim() || '테스트유저',
+          room,
         }),
       });
 
@@ -55,6 +57,13 @@ export default function AdminPage() {
     { action: 'rodLegendary', label: '전설 낚싯대 지급' },
   ];
 
+  const roomNames: Record<string, string> = {
+    main: '내 채널',
+    staff1: '직원 1',
+    staff2: '직원 2',
+    staff3: '직원 3',
+  };
+
   return (
     <main style={{
       maxWidth: 650,
@@ -64,6 +73,7 @@ export default function AdminPage() {
       color: '#172033',
     }}>
       <h1>🎣 Night Fishing 관리자</h1>
+
       <p style={{ color: '#64748b' }}>
         유튜브 라이브 없이 낚시 게임을 테스트할 수 있습니다.
       </p>
@@ -84,6 +94,18 @@ export default function AdminPage() {
           style={inputStyle}
         />
 
+        <label>테스트 채널 선택</label>
+        <select
+          value={room}
+          onChange={(e) => setRoom(e.target.value)}
+          style={inputStyle}
+        >
+          <option value="main">내 채널 (main)</option>
+          <option value="staff1">직원 1 (staff1)</option>
+          <option value="staff2">직원 2 (staff2)</option>
+          <option value="staff3">직원 3 (staff3)</option>
+        </select>
+
         <label>테스트 유저 이름</label>
         <input
           value={name}
@@ -91,6 +113,10 @@ export default function AdminPage() {
           placeholder="테스트유저"
           style={inputStyle}
         />
+
+        <p style={{ color: '#475569', fontSize: 13 }}>
+          현재 선택: {roomNames[room]}
+        </p>
       </section>
 
       <h2 style={{ marginTop: 28 }}>게임 기능 테스트</h2>
