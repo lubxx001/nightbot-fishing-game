@@ -1,0 +1,128 @@
+
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  // 게임 인증키 확인
+  const key = req.nextUrl.searchParams.get('key');
+
+  if (
+    !process.env.NIGHTBOT_API_KEY ||
+    key !== process.env.NIGHTBOT_API_KEY
+  ) {
+    return new NextResponse('게임 인증에 실패했습니다.', {
+      status: 401,
+    });
+  }
+
+  // 관리자 닉네임 확인
+  const user = req.headers.get('nightbot-user');
+
+  if (!user) {
+    return new NextResponse('관리자 정보를 확인할 수 없습니다.');
+  }
+
+  const params = new URLSearchParams(
+    user.replace(/&amp;/g, '&')
+  );
+
+  const displayName =
+    params.get('displayName') || params.get('name');
+
+  if (!displayName) {
+    return new NextResponse('관리자 닉네임을 확인할 수 없습니다.');
+  }
+
+  // 관리자 계정 확인
+  const admins = (process.env.NIGHTBOT_ADMIN_NAMES || '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!admins.includes(displayName.toLowerCase())) {
+    return new NextResponse('관리자만 낚싯대를 선물할 수 있습니다.');
+  }
+
+  // 선물 대상 및 등급 확인
+  const target = req.nextUrl.searchParams
+    .get('target')
+    ?.trim()
+    .slice(0, 30);
+
+  const rarity = req.nextUrl.searchParams.get('rarity');
+
+  if (!target) {
+    return new NextResponse('선물받을 시청자 닉네임을 입력해 주세요.');
+  }
+
+  if (!['normal', 'rare', 'hero', 'legendary'].includes(rarity || '')) {
+    return new NextResponse('잘못된 낚싯대 등급입니다.');
+  }
+
+  // 기존 플레이어 계정 검색
+  try {
+    const players = await prisma.fishPlayer.findMany({
+      where: {
+        displayName: {
+          equals: target,
+          mode: 'insensitive',
+        },
+      },
+    });
+
+    if (players.length === 0) {
+      return new NextResponse(
+        '해당 시청자는 아직 게임 기록이 없습니다. 먼저 !낚시를 사용해야 선물할 수 있습니다.'
+      );
+    }
+
+    if (players.length > 1) {
+      return new NextResponse(
+        '같은 닉네임을 사용하는 계정이 여러 개라 선물할 수 없습니다.'
+      );
+    }
+
+    const player = players[0];
+
+    // 등급에 맞는 낚싯대 1개 지급
+    const updated = await prisma.fishPlayer.update({
+      where: {
+        id: player.id,
+      },
+      data:
+        rarity === 'normal'
+          ? { normalRod: { increment: 1 } }
+          : rarity === 'rare'
+            ? { rareRod: { increment: 1 } }
+            : rarity === 'hero'
+              ? { heroRod: { increment: 1 } }
+              : { legendaryRod: { increment: 1 } },
+    });
+
+    const rodNames: Record<string, string> = {
+      normal: '일반',
+      rare: '희귀',
+      hero: '영웅',
+      legendary: '전설',
+    };
+
+    const rodCounts: Record<string, number> = {
+      normal: updated.normalRod,
+      rare: updated.rareRod,
+      hero: updated.heroRod,
+      legendary: updated.legendaryRod,
+    };
+
+    return new NextResponse(
+      `🎁 ${player.displayName}님에게 ${rodNames[rarity!]} 낚싯대 1개를 선물했습니다! 현재 보유: ${rodCounts[rarity!]}개`
+    );
+  } catch (error) {
+    console.error('낚싯대 선물 오류:', error);
+
+    return new NextResponse('낚싯대 선물 중 오류가 발생했습니다.', {
+      status: 500,
+    });
+  }
+}
