@@ -1,26 +1,37 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
 model FishPlayer {
-  id String @id @default(cuid())
-  playerKey String @unique
-  displayName String
-  points Int @default(0)
+  id           String      @id @default(cuid())
+  playerKey    String      @unique
+  displayName  String
+  points       Int         @default(0)
   lastFishingAt DateTime?
-  catches FishCatch[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  catches      FishCatch[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
   @@index([points])
 }
+
 model FishCatch {
-  id String @id @default(cuid())
-  playerId String
-  player FishPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  fishId Int
-  fishName String
-  rarity String
+  id        String     @id @default(cuid())
+  playerId  String
+  player    FishPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  fishId    Int
+  fishName  String
+  rarity    String
   sellPrice Int
-  soldAt DateTime?
-  caughtAt DateTime @default(now())
+  soldAt    DateTime?
+  caughtAt  DateTime   @default(now())
+
   @@index([playerId, soldAt])
   @@index([fishId])
 }
