@@ -2,7 +2,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authorize, nightbotUser, ok } from '@/lib/http';
-import { rollFish } from '@/lib/fish';
+import { rollFish, RodRarity } from '@/lib/fish';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,12 +46,26 @@ export async function GET(req: NextRequest) {
         where: { id: player.id },
       });
 
+      if (!fresh) {
+        return null;
+      }
+
       if (
-        fresh?.lastFishingAt &&
+        fresh.lastFishingAt &&
         now.getTime() - fresh.lastFishingAt.getTime() < wait
       ) {
         return null;
       }
+
+      // 가장 높은 등급의 낚싯대 자동 선택
+      const rod: RodRarity =
+        fresh.legendaryRod > 0 ? 'legendary' :
+        fresh.heroRod > 0 ? 'hero' :
+        fresh.rareRod > 0 ? 'rare' :
+        'normal';
+
+      // 선택한 낚싯대의 확률로 물고기 획득
+      const caught = rollFish(rod);
 
       await tx.fishPlayer.update({
         where: { id: player.id },
@@ -60,8 +74,6 @@ export async function GET(req: NextRequest) {
           displayName: user.displayName,
         },
       });
-
-      const caught = rollFish();
 
       await tx.fishCatch.create({
         data: {
@@ -73,20 +85,29 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      return caught;
+      return { caught, rod };
     }, { isolationLevel: 'Serializable' });
 
     if (!result) {
       return ok(`🎣 ${user.displayName}님, 낚시 대기시간이 적용됐습니다. 잠시 후 다시 시도해 주세요.`);
     }
 
+    const { caught, rod } = result;
+
+    const rodNames: Record<RodRarity, string> = {
+      normal: '일반',
+      rare: '희귀',
+      hero: '영웅',
+      legendary: '전설',
+    };
+
     const emoji =
-      result.rarity === '전설' ? '🌟' :
-      result.rarity === '영웅' ? '💎' :
-      result.rarity === '희귀' ? '🐠' : '🐟';
+      caught.rarity === '전설' ? '🌟' :
+      caught.rarity === '영웅' ? '💎' :
+      caught.rarity === '희귀' ? '🐠' : '🐟';
 
     return ok(
-      `${emoji} ${user.displayName}님, ${result.rarity} ${result.name} 획득! 판매 가격 ${result.price}P. !내정보로 확인하세요. (2분 후 다시 낚시 가능)`
+      `${emoji} ${user.displayName}님, ${caught.rarity} ${caught.name} 획득! 판매 가격 ${caught.price}P.\n🎣 사용 낚싯대: ${rodNames[rod]} 낚싯대. !내정보로 확인하세요. (2분 후 다시 낚시 가능)`
     );
   } catch (e) {
     console.error(e);
