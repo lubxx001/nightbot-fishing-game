@@ -1,11 +1,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { nightbotUser } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  // 게임 인증키 확인
   const key = req.nextUrl.searchParams.get('key');
 
   if (
@@ -17,35 +17,28 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // 관리자 닉네임 확인
-  const user = req.headers.get('nightbot-user');
+  // 요청한 채널 확인
+  const user = nightbotUser(req);
 
   if (!user) {
-    return new NextResponse('관리자 정보를 확인할 수 없습니다.');
+    return new NextResponse('관리자 또는 채널 정보를 확인할 수 없습니다.');
   }
 
-  const params = new URLSearchParams(
-    user.replace(/&amp;/g, '&')
-  );
+  // 채널별 관리자 이름 설정
+  const adminEnvName =
+    user.room === 'main'
+      ? 'NIGHTBOT_ADMIN_NAMES'
+      : `NIGHTBOT_ADMIN_NAMES_${user.room.toUpperCase()}`;
 
-  const displayName =
-    params.get('displayName') || params.get('name');
-
-  if (!displayName) {
-    return new NextResponse('관리자 닉네임을 확인할 수 없습니다.');
-  }
-
-  // 관리자 계정 확인
-  const admins = (process.env.NIGHTBOT_ADMIN_NAMES || '')
+  const admins = (process.env[adminEnvName] || '')
     .split(',')
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
 
-  if (!admins.includes(displayName.toLowerCase())) {
+  if (!admins.includes(user.displayName.toLowerCase())) {
     return new NextResponse('관리자만 낚싯대를 선물할 수 있습니다.');
   }
 
-  // 선물 대상 및 등급 확인
   const target = req.nextUrl.searchParams
     .get('target')
     ?.trim()
@@ -61,10 +54,16 @@ export async function GET(req: NextRequest) {
     return new NextResponse('잘못된 낚싯대 등급입니다.');
   }
 
-  // 기존 플레이어 계정 검색
   try {
+    // 현재 채널의 플레이어만 검색
     const players = await prisma.fishPlayer.findMany({
       where: {
+        playerKey: {
+          startsWith:
+            user.room === 'main'
+              ? 'youtube:'
+              : `${user.room}:youtube:`,
+        },
         displayName: {
           equals: target,
           mode: 'insensitive',
@@ -86,11 +85,8 @@ export async function GET(req: NextRequest) {
 
     const player = players[0];
 
-    // 등급에 맞는 낚싯대 1개 지급
     const updated = await prisma.fishPlayer.update({
-      where: {
-        id: player.id,
-      },
+      where: { id: player.id },
       data:
         rarity === 'normal'
           ? { normalRod: { increment: 1 } }
