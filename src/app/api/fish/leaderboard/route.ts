@@ -1,0 +1,2 @@
+import{NextRequest}from'next/server';import{prisma}from'@/lib/prisma';import{authorize,ok}from'@/lib/http';export const dynamic='force-dynamic';
+export async function GET(req:NextRequest){if(!authorize(req))return ok('인증 실패');const rows=await prisma.fishPlayer.findMany({orderBy:[{points:'desc'},{displayName:'asc'}],take:5});if(!rows.length)return ok('아직 낚시 랭킹이 없습니다.');return ok('🏆 낚시 포인트 TOP5 | '+rows.map((p,i)=>`${i+1}위 ${p.displayName} ${p.points}P`).join(' / '));}
