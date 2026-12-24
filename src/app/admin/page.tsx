@@ -48,6 +48,13 @@ export default function AdminPage() {
     { action: 'leaderboard', label: '🏆 전체 랭킹' },
   ];
 
+  const rodButtons = [
+    { action: 'rodNormal', label: '일반 낚싯대 지급' },
+    { action: 'rodRare', label: '희귀 낚싯대 지급' },
+    { action: 'rodHero', label: '영웅 낚싯대 지급' },
+    { action: 'rodLegendary', label: '전설 낚싯대 지급' },
+  ];
+
   return (
     <main style={{
       maxWidth: 650,
@@ -101,6 +108,28 @@ export default function AdminPage() {
             style={buttonStyle}
           >
             {button.label}
+          </button>
+        ))}
+      </div>
+
+      <h2 style={{ marginTop: 28 }}>🎣 낚싯대 지급 테스트</h2>
+
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 10,
+      }}>
+        {rodButtons.map((button) => (
+          <button
+            key={button.action}
+            disabled={loading}
+            onClick={() => run(button.action)}
+            style={{
+              ...buttonStyle,
+              background: '#7c3aed',
+            }}
+          >
+            🎁 {button.label}
           </button>
         ))}
       </div>
