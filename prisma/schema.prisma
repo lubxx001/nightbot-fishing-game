@@ -9,14 +9,21 @@ datasource db {
 }
 
 model FishPlayer {
-  id           String      @id @default(cuid())
-  playerKey    String      @unique
-  displayName  String
-  points       Int         @default(0)
-  lastFishingAt DateTime?
-  catches      FishCatch[]
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id             String      @id @default(cuid())
+  playerKey      String      @unique
+  displayName    String
+  points         Int         @default(0)
+  lastFishingAt  DateTime?
+
+  // 낚싯대 보유 수량
+  normalRod      Int         @default(1)
+  rareRod        Int         @default(0)
+  heroRod        Int         @default(0)
+  legendaryRod   Int         @default(0)
+
+  catches        FishCatch[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@index([points])
 }
