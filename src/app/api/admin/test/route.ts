@@ -18,11 +18,29 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const action = body.action;
-    const displayName = String(body.displayName || '테스트 유저').slice(0, 30);
+    const displayName = String(body.displayName || '테스트유저')
+      .trim()
+      .slice(0, 30);
+
+    if (!displayName) {
+      return NextResponse.json(
+        { message: '유저 이름을 입력해 주세요.' },
+        { status: 400 }
+      );
+    }
+
     const playerKey = `admin-test:${displayName.toLowerCase()}`;
 
-    if (!['catch', 'sell', 'me', 'collection', 'leaderboard'].includes(action)) {
-      return NextResponse.json({ message: '잘못된 요청입니다.' }, { status: 400 });
+    const allowedActions = [
+      'catch', 'sell', 'me', 'collection', 'leaderboard',
+      'reset', 'addPoints', 'subtractPoints'
+    ];
+
+    if (!allowedActions.includes(action)) {
+      return NextResponse.json(
+        { message: '잘못된 요청입니다.' },
+        { status: 400 }
+      );
     }
 
     if (action === 'leaderboard') {
@@ -35,6 +53,73 @@ export async function POST(req: NextRequest) {
         message: rows.length
           ? rows.map((p, i) => `${i + 1}위 ${p.displayName} ${p.points}P`).join('\n')
           : '아직 랭킹이 없습니다.',
+      });
+    }
+
+    // 테스트 유저 초기화: 테스트 계정만 삭제
+    if (action === 'reset') {
+      const result = await prisma.fishPlayer.deleteMany({
+        where: {
+          playerKey: {
+            equals: playerKey,
+            startsWith: 'admin-test:',
+          },
+        },
+      });
+
+      return NextResponse.json({
+        message: result.count
+          ? `${displayName}님의 테스트 데이터와 낚시 기록을 초기화했습니다.`
+          : '초기화할 테스트 데이터가 없습니다.',
+      });
+    }
+
+    // 포인트 지급 및 차감
+    if (action === 'addPoints' || action === 'subtractPoints') {
+      const amount = Number(body.amount);
+
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
+        return NextResponse.json(
+          { message: '포인트는 1~1,000,000 사이의 정수로 입력해 주세요.' },
+          { status: 400 }
+        );
+      }
+
+      const player = await prisma.fishPlayer.upsert({
+        where: { playerKey },
+        create: { playerKey, displayName },
+        update: { displayName },
+      });
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const current = await tx.fishPlayer.findUnique({
+          where: { id: player.id },
+        });
+
+        if (!current) throw new Error('플레이어를 찾을 수 없습니다.');
+
+        if (action === 'subtractPoints' && current.points < amount) {
+          return null;
+        }
+
+        return tx.fishPlayer.update({
+          where: { id: player.id },
+          data: {
+            points: {
+              [action === 'addPoints' ? 'increment' : 'decrement']: amount,
+            },
+          },
+        });
+      });
+
+      if (!updated) {
+        return NextResponse.json({
+          message: '포인트가 부족해 차감할 수 없습니다.',
+        });
+      }
+
+      return NextResponse.json({
+        message: `${displayName}님 ${amount}P ${action === 'addPoints' ? '지급' : '차감'} 완료! 현재 잔액 ${updated.points}P`,
       });
     }
 
@@ -94,7 +179,9 @@ export async function POST(req: NextRequest) {
       }, { isolationLevel: 'Serializable' });
 
       if (!result) {
-        return NextResponse.json({ message: '낚시 대기시간이 적용됐습니다.' });
+        return NextResponse.json({
+          message: '낚시 대기시간이 적용됐습니다.',
+        });
       }
 
       return NextResponse.json({
