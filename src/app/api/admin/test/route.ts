@@ -32,8 +32,14 @@ export async function POST(req: NextRequest) {
     const playerKey = `admin-test:${displayName.toLowerCase()}`;
 
     const allowedActions = [
-      'catch', 'sell', 'me', 'collection', 'leaderboard',
-      'reset', 'addPoints', 'subtractPoints'
+      'catch',
+      'sell',
+      'me',
+      'collection',
+      'leaderboard',
+      'reset',
+      'addPoints',
+      'subtractPoints',
     ];
 
     if (!allowedActions.includes(action)) {
@@ -43,6 +49,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 전체 랭킹
     if (action === 'leaderboard') {
       const rows = await prisma.fishPlayer.findMany({
         orderBy: [{ points: 'desc' }, { displayName: 'asc' }],
@@ -56,7 +63,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 테스트 유저 초기화: 테스트 계정만 삭제
+    // 테스트 유저 초기화
     if (action === 'reset') {
       const result = await prisma.fishPlayer.deleteMany({
         where: {
@@ -96,7 +103,9 @@ export async function POST(req: NextRequest) {
           where: { id: player.id },
         });
 
-        if (!current) throw new Error('플레이어를 찾을 수 없습니다.');
+        if (!current) {
+          throw new Error('플레이어를 찾을 수 없습니다.');
+        }
 
         if (action === 'subtractPoints' && current.points < amount) {
           return null;
@@ -119,19 +128,23 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({
-        message: `${displayName}님 ${amount}P ${action === 'addPoints' ? '지급' : '차감'} 완료! 현재 잔액 ${updated.points}P`,
+        message: `${displayName}님 ${amount}P ${
+          action === 'addPoints' ? '지급' : '차감'
+        } 완료! 현재 잔액 ${updated.points}P`,
       });
     }
 
+    // 플레이어 조회 또는 생성
     const player = await prisma.fishPlayer.upsert({
       where: { playerKey },
       create: { playerKey, displayName },
       update: { displayName },
     });
 
+    // 낚시하기: 쿨타임 2분
     if (action === 'catch') {
       const now = new Date();
-      const wait = 300000;
+      const wait = 120000;
 
       if (player.lastFishingAt) {
         const remain = wait - (now.getTime() - player.lastFishingAt.getTime());
@@ -162,7 +175,10 @@ export async function POST(req: NextRequest) {
 
         await tx.fishPlayer.update({
           where: { id: player.id },
-          data: { lastFishingAt: now, displayName },
+          data: {
+            lastFishingAt: now,
+            displayName,
+          },
         });
 
         await tx.fishCatch.create({
@@ -185,22 +201,32 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({
-        message: `${result.rarity} ${result.name} 획득! 판매 가격 ${result.price}P`,
+        message: `${result.rarity} ${result.name} 획득! 판매 가격 ${result.price}P (2분 후 다시 낚시 가능)`,
       });
     }
 
+    // 물고기 판매
     if (action === 'sell') {
       const result = await prisma.$transaction(async (tx) => {
         const items = await tx.fishCatch.findMany({
-          where: { playerId: player.id, soldAt: null },
+          where: {
+            playerId: player.id,
+            soldAt: null,
+          },
         });
 
         if (!items.length) return null;
 
-        const total = items.reduce((sum, item) => sum + item.sellPrice, 0);
+        const total = items.reduce(
+          (sum, item) => sum + item.sellPrice,
+          0
+        );
 
         await tx.fishCatch.updateMany({
-          where: { playerId: player.id, soldAt: null },
+          where: {
+            playerId: player.id,
+            soldAt: null,
+          },
           data: { soldAt: new Date() },
         });
 
@@ -209,7 +235,11 @@ export async function POST(req: NextRequest) {
           data: { points: { increment: total } },
         });
 
-        return { count: items.length, total, balance: updated.points };
+        return {
+          count: items.length,
+          total,
+          balance: updated.points,
+        };
       });
 
       return NextResponse.json({
@@ -219,15 +249,24 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // 내 정보
     if (action === 'me') {
       const p = await prisma.fishPlayer.findUnique({
         where: { playerKey },
-        include: { catches: { where: { soldAt: null } } },
+        include: {
+          catches: {
+            where: { soldAt: null },
+          },
+        },
       });
 
       const counts = new Map<string, number>();
+
       for (const c of p?.catches || []) {
-        counts.set(c.fishName, (counts.get(c.fishName) || 0) + 1);
+        counts.set(
+          c.fishName,
+          (counts.get(c.fishName) || 0) + 1
+        );
       }
 
       const list = [...counts]
@@ -235,22 +274,29 @@ export async function POST(req: NextRequest) {
         .join(', ') || '없음';
 
       return NextResponse.json({
-        message: `포인트 ${p?.points ?? 0}P | 보관 물고기 ${p?.catches.length ?? 0}마리 | ${list}`,
+        message: `포인트 ${p?.points ?? 0}P | 보관 물고기 ${
+          p?.catches.length ?? 0
+        }마리 | ${list}`,
       });
     }
 
+    // 도감
     if (action === 'collection') {
       const p = await prisma.fishPlayer.findUnique({
         where: { playerKey },
         include: { catches: true },
       });
 
-      const owned = new Set((p?.catches || []).map((c) => c.fishId));
+      const owned = new Set(
+        (p?.catches || []).map((c) => c.fishId)
+      );
+
       const byRarity = ['일반', '희귀', '영웅', '전설'].map((rarity) => {
         const all = fish.filter((f) => f.rarity === rarity).length;
         const count = fish.filter(
           (f) => f.rarity === rarity && owned.has(f.id)
         ).length;
+
         return `${rarity} ${count}/${all}`;
       });
 
@@ -260,11 +306,14 @@ export async function POST(req: NextRequest) {
     }
   } catch (error) {
     console.error(error);
+
     return NextResponse.json(
       { message: '테스트 처리 중 오류가 발생했습니다.' },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({ message: '알 수 없는 요청입니다.' });
+  return NextResponse.json({
+    message: '알 수 없는 요청입니다.',
+  });
 }
