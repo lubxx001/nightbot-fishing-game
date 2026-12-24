@@ -40,6 +40,10 @@ export async function POST(req: NextRequest) {
       'reset',
       'addPoints',
       'subtractPoints',
+      'rodNormal',
+      'rodRare',
+      'rodHero',
+      'rodLegendary',
     ];
 
     if (!allowedActions.includes(action)) {
@@ -140,6 +144,39 @@ export async function POST(req: NextRequest) {
       create: { playerKey, displayName },
       update: { displayName },
     });
+
+    // 낚싯대 지급
+    if (
+      action === 'rodNormal' ||
+      action === 'rodRare' ||
+      action === 'rodHero' ||
+      action === 'rodLegendary'
+    ) {
+      const updated = await prisma.fishPlayer.update({
+        where: { id: player.id },
+        data:
+          action === 'rodNormal'
+            ? { normalRod: { increment: 1 } }
+            : action === 'rodRare'
+              ? { rareRod: { increment: 1 } }
+              : action === 'rodHero'
+                ? { heroRod: { increment: 1 } }
+                : { legendaryRod: { increment: 1 } },
+      });
+
+      const rodName =
+        action === 'rodNormal'
+          ? '일반'
+          : action === 'rodRare'
+            ? '희귀'
+            : action === 'rodHero'
+              ? '영웅'
+              : '전설';
+
+      return NextResponse.json({
+        message: `${displayName}님에게 ${rodName} 낚싯대 1개 지급 완료!\n\n보유 현황\n일반 ${updated.normalRod}개 | 희귀 ${updated.rareRod}개 | 영웅 ${updated.heroRod}개 | 전설 ${updated.legendaryRod}개`,
+      });
+    }
 
     // 낚시하기: 쿨타임 2분
     if (action === 'catch') {
@@ -249,7 +286,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 내 정보
+    // 내 정보 및 낚싯대 현황
     if (action === 'me') {
       const p = await prisma.fishPlayer.findUnique({
         where: { playerKey },
@@ -273,10 +310,26 @@ export async function POST(req: NextRequest) {
         .map(([name, count]) => `${name} ${count}마리`)
         .join(', ') || '없음';
 
+      const normalRod = p?.normalRod ?? 1;
+      const rareRod = p?.rareRod ?? 0;
+      const heroRod = p?.heroRod ?? 0;
+      const legendaryRod = p?.legendaryRod ?? 0;
+
+      const equipped =
+        legendaryRod > 0
+          ? '전설'
+          : heroRod > 0
+            ? '영웅'
+            : rareRod > 0
+              ? '희귀'
+              : '일반';
+
       return NextResponse.json({
-        message: `포인트 ${p?.points ?? 0}P | 보관 물고기 ${
-          p?.catches.length ?? 0
-        }마리 | ${list}`,
+        message:
+          `포인트 ${p?.points ?? 0}P | 보관 물고기 ${p?.catches.length ?? 0}마리 | ${list}\n\n` +
+          `🎣 낚싯대 보유 현황\n` +
+          `일반 ${normalRod}개 | 희귀 ${rareRod}개 | 영웅 ${heroRod}개 | 전설 ${legendaryRod}개\n\n` +
+          `현재 자동 장착: ${equipped} 낚싯대`,
       });
     }
 
