@@ -1,7 +1,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { fish, rollFish } from '@/lib/fish';
+import { fish, rollFish, RodRarity } from '@/lib/fish';
 
 export const dynamic = 'force-dynamic';
 
@@ -201,14 +201,24 @@ export async function POST(req: NextRequest) {
           where: { id: player.id },
         });
 
+        if (!fresh) return null;
+
         if (
-          fresh?.lastFishingAt &&
+          fresh.lastFishingAt &&
           now.getTime() - fresh.lastFishingAt.getTime() < wait
         ) {
           return null;
         }
 
-        const caught = rollFish();
+        // 가장 높은 등급의 낚싯대 자동 선택
+        const rod: RodRarity =
+          fresh.legendaryRod > 0 ? 'legendary' :
+          fresh.heroRod > 0 ? 'hero' :
+          fresh.rareRod > 0 ? 'rare' :
+          'normal';
+
+        // 낚싯대 등급별 확률 적용
+        const caught = rollFish(rod);
 
         await tx.fishPlayer.update({
           where: { id: player.id },
@@ -228,7 +238,7 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        return caught;
+        return { caught, rod };
       }, { isolationLevel: 'Serializable' });
 
       if (!result) {
@@ -237,8 +247,15 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      const rodNames: Record<RodRarity, string> = {
+        normal: '일반',
+        rare: '희귀',
+        hero: '영웅',
+        legendary: '전설',
+      };
+
       return NextResponse.json({
-        message: `${result.rarity} ${result.name} 획득! 판매 가격 ${result.price}P (2분 후 다시 낚시 가능)`,
+        message: `${result.caught.rarity} ${result.caught.name} 획득! 판매 가격 ${result.caught.price}P\n사용 낚싯대: ${rodNames[result.rod]} 낚싯대 (2분 후 다시 낚시 가능)`,
       });
     }
 
