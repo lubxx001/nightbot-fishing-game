@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const action = body.action;
+
     const displayName = String(body.displayName || '테스트유저')
       .trim()
       .slice(0, 30);
@@ -29,7 +30,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const playerKey = `admin-test:${displayName.toLowerCase()}`;
+    // 채널 구분
+    const room = String(body.room || 'main');
+    const allowedRooms = ['main', 'staff1', 'staff2', 'staff3'];
+
+    if (!allowedRooms.includes(room)) {
+      return NextResponse.json(
+        { message: '잘못된 채널입니다.' },
+        { status: 400 }
+      );
+    }
+
+    // 채널별 테스트 계정 생성
+    const playerKey = `admin-test:${room}:${displayName.toLowerCase()}`;
 
     const allowedActions = [
       'catch',
@@ -70,17 +83,12 @@ export async function POST(req: NextRequest) {
     // 테스트 유저 초기화
     if (action === 'reset') {
       const result = await prisma.fishPlayer.deleteMany({
-        where: {
-          playerKey: {
-            equals: playerKey,
-            startsWith: 'admin-test:',
-          },
-        },
+        where: { playerKey },
       });
 
       return NextResponse.json({
         message: result.count
-          ? `${displayName}님의 테스트 데이터와 낚시 기록을 초기화했습니다.`
+          ? `${displayName}님의 ${room} 채널 테스트 데이터와 낚시 기록을 초기화했습니다.`
           : '초기화할 테스트 데이터가 없습니다.',
       });
     }
