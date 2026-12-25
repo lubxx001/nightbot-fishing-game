@@ -5,6 +5,10 @@ import { nightbotUser } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 
+function normalizeName(name: string) {
+  return name.trim().replace(/^@/, '').toLowerCase();
+}
+
 export async function GET(req: NextRequest) {
   const key = req.nextUrl.searchParams.get('key');
 
@@ -17,14 +21,17 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // 요청한 채널 확인
   const user = nightbotUser(req);
 
   if (!user) {
+    console.log('관리자 인증 진단:', {
+      result: 'nightbotUser 없음',
+      room: req.nextUrl.searchParams.get('room') || 'main',
+    });
+
     return new NextResponse('관리자 또는 채널 정보를 확인할 수 없습니다.');
   }
 
-  // 채널별 관리자 이름 설정
   const adminEnvName =
     user.room === 'main'
       ? 'NIGHTBOT_ADMIN_NAMES'
@@ -32,10 +39,20 @@ export async function GET(req: NextRequest) {
 
   const admins = (process.env[adminEnvName] || '')
     .split(',')
-    .map((name) => name.trim().toLowerCase())
+    .map(normalizeName)
     .filter(Boolean);
 
-  if (!admins.includes(user.displayName.toLowerCase())) {
+  const currentName = normalizeName(user.displayName);
+
+  if (!admins.includes(currentName)) {
+    console.log('관리자 인증 실패 진단:', {
+      room: user.room,
+      adminEnvName,
+      displayName: user.displayName,
+      normalizedName: currentName,
+      registeredAdmins: admins,
+    });
+
     return new NextResponse('관리자만 낚싯대를 선물할 수 있습니다.');
   }
 
@@ -55,7 +72,6 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // 현재 채널의 플레이어만 검색
     const players = await prisma.fishPlayer.findMany({
       where: {
         playerKey: {
