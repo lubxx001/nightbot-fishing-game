@@ -1,57 +1,133 @@
 
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { nightbotUser } from '@/lib/http';
 
-export function fail(message: string, status = 400) {
-  return NextResponse.json({ message }, { status });
+export const dynamic = 'force-dynamic';
+
+function normalizeName(name: string) {
+  return name.trim().replace(/^@/, '').toLowerCase();
 }
 
-export function authorize(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const key = req.nextUrl.searchParams.get('key');
-  return !!process.env.NIGHTBOT_API_KEY && key === process.env.NIGHTBOT_API_KEY;
-}
 
-export function nightbotUser(req: NextRequest) {
-  const raw = req.headers.get('nightbot-user');
-
-  if (!raw) return null;
-
-  const p = new URLSearchParams(raw.replace(/&amp;/g, '&'));
-  const provider = p.get('provider') || 'unknown';
-  const providerId = p.get('providerId');
-  const displayName = p.get('displayName') || p.get('name');
-
-  if (!providerId || !displayName) return null;
-
-  // 채널 구분값 확인
-  const requestedRoom = req.nextUrl.searchParams.get('room') || 'main';
-
-  const allowedRooms = ['main', 'staff1', 'staff2', 'staff3'];
-
-  if (!allowedRooms.includes(requestedRoom)) {
-    return null;
+  if (
+    !process.env.NIGHTBOT_API_KEY ||
+    key !== process.env.NIGHTBOT_API_KEY
+  ) {
+    return new NextResponse('게임 인증에 실패했습니다.', {
+      status: 401,
+    });
   }
 
-  // 기존 내 채널 데이터는 그대로 유지
-  const baseKey = `${provider}:${providerId}`;
+  const user = nightbotUser(req);
 
-  // 직원 채널은 별도의 유저 데이터로 저장
-  const playerKey =
-    requestedRoom === 'main'
-      ? baseKey
-      : `${requestedRoom}:${baseKey}`;
+  if (!user) {
+    return new NextResponse('관리자 또는 채널 정보를 확인할 수 없습니다.');
+  }
 
-  return {
-    key: playerKey,
-    displayName: displayName.slice(0, 60),
-    room: requestedRoom,
-  };
-}
+  const adminEnvName =
+    user.room === 'main'
+      ? 'NIGHTBOT_ADMIN_NAMES'
+      : `NIGHTBOT_ADMIN_NAMES_${user.room.toUpperCase()}`;
 
-export function ok(message: string) {
-  return new NextResponse(message, {
-    headers: {
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
+  const admins = (process.env[adminEnvName] || '')
+    .split(',')
+    .map(normalizeName)
+    .filter(Boolean);
+
+  const currentName = normalizeName(user.displayName);
+
+  if (!admins.includes(currentName)) {
+    console.log('관리자 인증 실패:', {
+      room: user.room,
+      displayName: user.displayName,
+      normalizedName: currentName,
+    });
+
+    return new NextResponse('관리자만 낚싯대를 선물할 수 있습니다.');
+  }
+
+  const target = req.nextUrl.searchParams
+    .get('target')
+    ?.trim()
+    .slice(0, 30);
+
+  const rarity = req.nextUrl.searchParams.get('rarity');
+
+  if (!target) {
+    return new NextResponse('선물받을 시청자 닉네임을 입력해 주세요.');
+  }
+
+  if (!['normal', 'rare', 'hero', 'legendary'].includes(rarity || '')) {
+    return new NextResponse('잘못된 낚싯대 등급입니다.');
+  }
+
+  try {
+    const players = await prisma.fishPlayer.findMany({
+      where: {
+        playerKey: {
+          startsWith:
+            user.room === 'main'
+              ? 'youtube:'
+              : `${user.room}:youtube:`,
+        },
+        displayName: {
+          equals: target,
+          mode: 'insensitive',
+        },
+      },
+    });
+
+    if (players.length === 0) {
+      return new NextResponse(
+        '해당 시청자는 아직 게임 기록이 없습니다. 먼저 !낚시를 사용해야 선물할 수 있습니다.'
+      );
+    }
+
+    if (players.length > 1) {
+      return new NextResponse(
+        '같은 닉네임을 사용하는 계정이 여러 개라 선물할 수 없습니다.'
+      );
+    }
+
+    const player = players[0];
+
+    const updated = await prisma.fishPlayer.update({
+      where: { id: player.id },
+      data:
+        rarity === 'normal'
+          ? { normalRod: { increment: 1 } }
+          : rarity === 'rare'
+            ? { rareRod: { increment: 1 } }
+            : rarity === 'hero'
+              ? { heroRod: { increment: 1 } }
+              : { legendaryRod: { increment: 1 } },
+    });
+
+    const rodNames: Record<string, string> = {
+      normal: '일반',
+      rare: '희귀',
+      hero: '영웅',
+      legendary: '전설',
+    };
+
+    const rodCounts: Record<string, number> = {
+      normal: updated.normalRod,
+      rare: updated.rareRod,
+      hero: updated.heroRod,
+      legendary: updated.legendaryRod,
+    };
+
+    return new NextResponse(
+      `🎁 ${player.displayName}님에게 ${rodNames[rarity!]} 낚싯대 1개를 선물했습니다! 현재 보유: ${rodCounts[rarity!]}개`
+    );
+  } catch (error) {
+    console.error('낚싯대 선물 오류:', error);
+
+    return new NextResponse('낚싯대 선물 중 오류가 발생했습니다.', {
+      status: 500,
+    });
+  }
 }
