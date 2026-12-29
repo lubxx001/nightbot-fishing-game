@@ -50,6 +50,10 @@ export default function AdminPage() {
     { action: 'leaderboard', label: '🏆 전체 랭킹' },
   ];
 
+  const searchButtons = [
+    { action: 'searchPlayers', label: '🔎 실제 계정 검색' },
+  ];
+
   const pointButtons = [
     { action: 'addRealPoints', label: 'LUBXX 실제 계정 10,000P 지급' },
   ];

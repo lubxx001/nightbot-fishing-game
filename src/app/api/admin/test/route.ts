@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       'reset',
       'addPoints',
       'addRealPoints',
+      'searchPlayers',
       'subtractPoints',
       'rodNormal',
       'rodRare',
@@ -144,6 +145,35 @@ export async function POST(req: NextRequest) {
         message: `${displayName}님 ${amount}P ${
           action === 'addPoints' ? '지급' : '차감'
         } 완료! 현재 잔액 ${updated.points}P`,
+      });
+    }
+
+    // 실제 메인 채널 계정 닉네임 검색
+    if (action === 'searchPlayers') {
+      const players = await prisma.fishPlayer.findMany({
+        where: {
+          displayName: {
+            contains: displayName,
+            mode: 'insensitive',
+          },
+          NOT: [
+            { playerKey: { startsWith: 'staff1:' } },
+            { playerKey: { startsWith: 'staff2:' } },
+            { playerKey: { startsWith: 'staff3:' } },
+            { playerKey: { startsWith: 'admin-test:' } },
+          ],
+        },
+        select: {
+          displayName: true,
+          points: true,
+        },
+        take: 20,
+      });
+
+      return NextResponse.json({
+        message: players.length
+          ? players.map(p => `${p.displayName} | ${p.points}P`).join('\\n')
+          : '일치하는 계정을 찾지 못했습니다.',
       });
     }
 
