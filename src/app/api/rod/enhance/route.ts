@@ -69,13 +69,13 @@ export async function GET(req: NextRequest) {
       const player = players[0];
 
       if (player.legendaryRod < 1) {
-        return '대상 시청자가 신화 낚싯대를 보유하고 있지 않습니다.';
+        return '대상 시청자가 신화장비를 보유하고 있지 않습니다.';
       }
 
       const level = player.mythicRodLevel;
 
       if (level >= 12) {
-        return '이미 신화 낚싯대 +12 최대 강화입니다.';
+        return '이미 신화장비 +12 최대 강화입니다.';
       }
 
       const now = new Date();
@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      return `✨ ${player.displayName} 신화 낚싯대 강화 성공! +${nextLevel} / 비용 ${cost.toLocaleString()}P / 일반 ${30-nextLevel}% / 희귀 40% / 영웅 20% / 전설 ${10+nextLevel}%`;
+      return `✨ ${player.displayName} 신화장비 +${nextLevel} 강화 성공! | 전설 확률 ${10+nextLevel}% | 잔여 포인트 ${(player.points-cost).toLocaleString()}P`;
     }, { isolationLevel: 'Serializable' });
 
     return new NextResponse(result, {
