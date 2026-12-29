@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const level = Math.max(0, Math.min(12, player.mythicRodLevel ?? 0));
 
   return new NextResponse(
-    `🎣 ${player.displayName} | 신화 낚싯대 강화 +${level} | 일반 ${30 - level}% / 희귀 40% / 영웅 20% / 전설 ${10 + level}%`,
+    `🎣 ${player.displayName} | 신화 낚싯대 +${level} | 전설 물고기 확률 ${10 + level}%`,
     { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
   );
 }
