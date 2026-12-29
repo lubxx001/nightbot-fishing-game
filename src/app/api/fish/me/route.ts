@@ -6,16 +6,25 @@ import { authorize, nightbotUser, ok } from '@/lib/http';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  if (!authorize(req)) return ok('인증 실패');
+  if (!authorize(req)) {
+    return ok('인증 실패');
+  }
 
   const u = nightbotUser(req);
-  if (!u) return ok('시청자 정보를 확인할 수 없습니다.');
+
+  if (!u) {
+    return ok('시청자 정보를 확인할 수 없습니다.');
+  }
 
   const p = await prisma.fishPlayer.findUnique({
-    where: { playerKey: u.key },
+    where: {
+      playerKey: u.key,
+    },
     include: {
       catches: {
-        where: { soldAt: null },
+        where: {
+          soldAt: null,
+        },
       },
     },
   });
@@ -24,25 +33,55 @@ export async function GET(req: NextRequest) {
     return ok(`${u.displayName}님은 아직 낚시 기록이 없습니다.`);
   }
 
-  const counts = new Map<string, number>();
+  // 물고기 등급별 이모지
+  const rarityEmoji: Record<string, string> = {
+    일반: '⚪',
+    희귀: '🔵',
+    영웅: '🟣',
+    전설: '🔴',
+    normal: '⚪',
+    rare: '🔵',
+    hero: '🟣',
+    legendary: '🔴',
+  };
 
-  for (const c of p.catches) {
-    counts.set(
-      c.fishName,
-      (counts.get(c.fishName) || 0) + 1
-    );
+  // 물고기 이름별 수량 및 등급 집계
+  const counts = new Map<
+    string,
+    {
+      count: number;
+      rarity: string;
+    }
+  >();
+
+  for (const fish of p.catches) {
+    const existing = counts.get(fish.fishName);
+
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(fish.fishName, {
+        count: 1,
+        rarity: fish.rarity,
+      });
+    }
   }
 
   const list =
     [...counts]
-      .map(([name, count]) => `${name} ${count}마리`)
+      .map(([name, data]) => {
+        const emoji = rarityEmoji[data.rarity] || '🐟';
+        return `${emoji}${name} ${data.count}마리`;
+      })
       .join(', ') || '없음';
 
+  // 낚싯대 보유량
   const normalRod = p.normalRod ?? 1;
   const rareRod = p.rareRod ?? 0;
   const heroRod = p.heroRod ?? 0;
   const legendaryRod = p.legendaryRod ?? 0;
 
+  // 가장 높은 등급 자동 장착
   let equipped = '낚싯대 없음';
 
   if (legendaryRod > 0) {
@@ -55,6 +94,7 @@ export async function GET(req: NextRequest) {
     equipped = `일반 낚싯대 ${normalRod}개`;
   }
 
+  // 판매 가능 물고기 및 판매 예정 포인트
   const sellCount = p.catches.length;
 
   const sellPoints = p.catches.reduce(
@@ -62,6 +102,7 @@ export async function GET(req: NextRequest) {
     0
   );
 
+  // 최종 응답
   const message =
     `🎒 ${u.displayName}\n` +
     `💰 현재 보유 포인트: ${p.points}P\n` +
