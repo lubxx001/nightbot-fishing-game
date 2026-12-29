@@ -179,16 +179,16 @@ export async function POST(req: NextRequest) {
 
     // 실제 메인 채널 유튜브 계정에 테스트 포인트 지급
     if (action === 'addRealPoints') {
-      if (displayName.toLowerCase() !== 'lubxx') {
+      if (displayName.trim().replace(/^@/, '').toLowerCase() !== 'lubxx') {
         return NextResponse.json(
           { message: 'LUBXX 계정만 지급할 수 있습니다.' },
           { status: 403 }
         );
       }
 
-      const players = await prisma.fishPlayer.findMany({
+      const candidates = await prisma.fishPlayer.findMany({
         where: {
-          displayName: { equals: 'LUBXX', mode: 'insensitive' },
+          displayName: { contains: 'LUBXX', mode: 'insensitive' },
           NOT: [
             { playerKey: { startsWith: 'staff1:' } },
             { playerKey: { startsWith: 'staff2:' } },
@@ -196,8 +196,12 @@ export async function POST(req: NextRequest) {
             { playerKey: { startsWith: 'admin-test:' } },
           ],
         },
-        take: 2,
+        take: 50,
       });
+
+      const players = candidates.filter(
+        p => p.displayName.trim().replace(/^@/, '').toLowerCase() === 'lubxx'
+      );
 
       if (players.length === 0) {
         return NextResponse.json({

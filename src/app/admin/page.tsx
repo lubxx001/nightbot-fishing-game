@@ -164,7 +164,7 @@ export default function AdminPage() {
         {pointButtons.map((button) => (
           <button
             key={button.action}
-            disabled={loading || name.trim().toLowerCase() !== 'lubxx' || room !== 'main'}
+            disabled={loading || name.trim().replace(/^@/, '').toLowerCase() !== 'lubxx' || room !== 'main'}
             onClick={() => run(button.action)}
             style={{ ...buttonStyle, background: '#0f766e' }}
           >
