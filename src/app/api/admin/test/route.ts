@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       'leaderboard',
       'reset',
       'addPoints',
+      'addRealPoints',
       'subtractPoints',
       'rodNormal',
       'rodRare',
@@ -143,6 +144,45 @@ export async function POST(req: NextRequest) {
         message: `${displayName}님 ${amount}P ${
           action === 'addPoints' ? '지급' : '차감'
         } 완료! 현재 잔액 ${updated.points}P`,
+      });
+    }
+
+    // 실제 메인 채널 유튜브 계정에 테스트 포인트 지급
+    if (action === 'addRealPoints') {
+      if (displayName.toLowerCase() !== 'lubxx') {
+        return NextResponse.json(
+          { message: 'LUBXX 계정만 지급할 수 있습니다.' },
+          { status: 403 }
+        );
+      }
+
+      const players = await prisma.fishPlayer.findMany({
+        where: {
+          displayName: { equals: 'LUBXX', mode: 'insensitive' },
+          playerKey: { startsWith: 'youtube:' },
+        },
+        take: 2,
+      });
+
+      if (players.length === 0) {
+        return NextResponse.json({
+          message: '실제 LUBXX 계정의 낚시 기록이 없습니다. 먼저 라이브 채팅에서 !낚시를 입력해 주세요.',
+        });
+      }
+
+      if (players.length > 1) {
+        return NextResponse.json({
+          message: 'LUBXX 계정이 여러 개 발견되어 지급을 중단했습니다.',
+        });
+      }
+
+      const updated = await prisma.fishPlayer.update({
+        where: { id: players[0].id },
+        data: { points: { increment: 10000 } },
+      });
+
+      return NextResponse.json({
+        message: `실제 LUBXX 계정에 10,000P 지급 완료! 현재 잔액 ${updated.points}P`,
       });
     }
 

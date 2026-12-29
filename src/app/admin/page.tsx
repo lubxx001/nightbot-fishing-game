@@ -50,6 +50,10 @@ export default function AdminPage() {
     { action: 'leaderboard', label: '🏆 전체 랭킹' },
   ];
 
+  const pointButtons = [
+    { action: 'addRealPoints', label: 'LUBXX 실제 계정 10,000P 지급' },
+  ];
+
   const rodButtons = [
     { action: 'rodNormal', label: '일반 낚싯대 지급' },
     { action: 'rodRare', label: '희귀 낚싯대 지급' },
@@ -132,6 +136,24 @@ export default function AdminPage() {
             disabled={loading}
             onClick={() => run(button.action)}
             style={buttonStyle}
+          >
+            {button.label}
+          </button>
+        ))}
+      </div>
+
+      <h2 style={{ marginTop: 28 }}>💰 실제 계정 포인트 지급</h2>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr',
+        gap: 10,
+      }}>
+        {pointButtons.map((button) => (
+          <button
+            key={button.action}
+            disabled={loading || name.trim().toLowerCase() !== 'lubxx' || room !== 'main'}
+            onClick={() => run(button.action)}
+            style={{ ...buttonStyle, background: '#0f766e' }}
           >
             {button.label}
           </button>
