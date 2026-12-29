@@ -101,13 +101,18 @@ export async function GET(req: NextRequest) {
       legendary: '전설',
     };
 
-    const emoji =
-      caught.rarity === '전설' ? '🌟' :
-      caught.rarity === '영웅' ? '💎' :
-      caught.rarity === '희귀' ? '🐠' : '🐟';
+    // 물고기 등급별 컬러 이모지
+    const rarityEmoji: Record<string, string> = {
+      일반: '⚪',
+      희귀: '🔵',
+      영웅: '🟣',
+      전설: '🔴',
+    };
+
+    const emoji = rarityEmoji[caught.rarity] || '🐟';
 
     return ok(
-      `${emoji} ${user.displayName}님, ${caught.rarity} ${caught.name} 획득! 판매 가격 ${caught.price}P.\n🎣 사용 낚싯대: ${rodNames[rod]} 낚싯대. !내정보로 확인하세요. (2분 후 다시 낚시 가능)`
+      `${emoji} ${user.displayName}님, ${caught.rarity} ${caught.name} 획득! 판매 가격 ${caught.price}P.\n🎣 사용 낚싯대: ${rodNames[rod]} 낚싯대. !가방으로 확인하세요. (2분 후 다시 낚시 가능)`
     );
   } catch (e) {
     console.error(e);
