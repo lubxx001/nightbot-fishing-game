@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     return ok(`${u.displayName}님은 아직 낚시 기록이 없습니다.`);
   }
 
-  // 물고기 등급별 이모지
+  // 물고기 등급별 컬러 이모지
   const rarityEmoji: Record<string, string> = {
     일반: '⚪',
     희귀: '🔵',
@@ -106,8 +106,8 @@ export async function GET(req: NextRequest) {
   const message =
     `🎒 ${u.displayName}\n` +
     `💰 현재 보유 포인트: ${p.points}P\n` +
-    `🎣 장착 낚싯대: ${equipped}\n` +
-    `🐟 판매 가능 물고기: ${sellCount}마리\n` +
+    `🎣 장착 : ${equipped}\n` +
+    `🐟 판매가능 : ${sellCount}마리\n` +
     `💵 판매 예정 포인트: ${sellPoints}P\n` +
     `📦 보관 목록: ${list}`;
 
