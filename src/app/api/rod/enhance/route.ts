@@ -42,14 +42,12 @@ export async function GET(req: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       const candidates = await tx.fishPlayer.findMany({
         where: {
-          displayName: { contains: target, mode: 'insensitive' },
+          displayName: { equals: `@${target}`, mode: 'insensitive' },
         },
         take: 50,
       });
 
-      const players = candidates.filter(
-        p => normalizeName(p.displayName) === target
-      );
+      const players = candidates;
 
       if (players.length === 0) {
         return '대상 시청자를 찾을 수 없습니다.';
