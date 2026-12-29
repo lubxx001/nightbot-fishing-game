@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
         },
       });
 
-      return `✨ ${player.displayName} 신화장비 +${nextLevel} 강화 성공! | 전설 확률 ${10+nextLevel}% | 잔여 포인트 ${(player.points-cost).toLocaleString()}P`;
+      return `✨ ${player.displayName} 신화+${nextLevel} 강화 성공! | 전설 확률 ${10+nextLevel}% | 잔여 포인트 ${(player.points-cost).toLocaleString()}P`;
     }, { isolationLevel: 'Serializable' });
 
     return new NextResponse(result, {

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const level = Math.max(0, Math.min(12, player.mythicRodLevel ?? 0));
 
   return new NextResponse(
-    `✨ ${player.displayName} 신화장비 +${level} | 전설 확률 ${10 + level}% | 보유 포인트 ${player.points.toLocaleString()}P`,
+    `✨ ${player.displayName} 신화+${level} | 전설 확률 ${10 + level}% | 보유 포인트 ${player.points.toLocaleString()}P`,
     { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
   );
 }
