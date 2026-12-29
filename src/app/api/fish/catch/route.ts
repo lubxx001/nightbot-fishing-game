@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
     const emoji = rarityEmoji[caught.rarity] || '🐟';
 
     return ok(
-      `${emoji} ${user.displayName}님, ${caught.rarity} ${caught.name} 획득! 판매 가격 ${caught.price}P.\n🎣 장비 : ${rodNames[rod]}. !가방으로 확인하세요. (쿨타임 120초)`
+      `${user.displayName}님 ${emoji} ${caught.rarity} ${caught.name} 획득! 판매가격 ${caught.price}P\n🎣 장비 : ${rodNames[rod]} (쿨타임 120초)`
     );
   } catch (e) {
     console.error(e);
