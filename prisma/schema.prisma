@@ -20,6 +20,8 @@ model FishPlayer {
   rareRod        Int         @default(0)
   heroRod        Int         @default(0)
   legendaryRod   Int         @default(0)
+  mythicRodLevel Int         @default(0)
+  lastEnhancementAt DateTime?
 
   catches        FishCatch[]
   createdAt      DateTime    @default(now())
