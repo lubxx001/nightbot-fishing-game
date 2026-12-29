@@ -159,7 +159,12 @@ export async function POST(req: NextRequest) {
       const players = await prisma.fishPlayer.findMany({
         where: {
           displayName: { equals: 'LUBXX', mode: 'insensitive' },
-          playerKey: { startsWith: 'youtube:' },
+          NOT: [
+            { playerKey: { startsWith: 'staff1:' } },
+            { playerKey: { startsWith: 'staff2:' } },
+            { playerKey: { startsWith: 'staff3:' } },
+            { playerKey: { startsWith: 'admin-test:' } },
+          ],
         },
         take: 2,
       });
