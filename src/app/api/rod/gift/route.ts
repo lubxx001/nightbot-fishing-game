@@ -117,7 +117,14 @@ export async function GET(req: NextRequest) {
       normal: '일반',
       rare: '희귀',
       hero: '영웅',
-      legendary: '전설',
+      legendary: '신화',
+    };
+
+    const rodEmojis: Record<string, string> = {
+      normal: '⚪',
+      rare: '🔵',
+      hero: '🟣',
+      legendary: '🟡',
     };
 
     const rodCounts: Record<string, number> = {
@@ -128,7 +135,7 @@ export async function GET(req: NextRequest) {
     };
 
     return new NextResponse(
-      `🎁 ${player.displayName}님에게 ${rodNames[rarity!]} 낚싯대 1개를 선물했습니다! 현재 보유: ${rodCounts[rarity!]}개`
+      `🎁 ${player.displayName}님에게 ${rodEmojis[rarity!]} ${rodNames[rarity!]} 낚싯대 1개를 선물했습니다! 현재 보유: ${rodCounts[rarity!]}개`
     );
   } catch (error) {
     console.error('낚싯대 선물 오류:', error);
