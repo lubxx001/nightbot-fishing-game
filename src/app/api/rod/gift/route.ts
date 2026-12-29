@@ -101,6 +101,25 @@ export async function GET(req: NextRequest) {
 
     const player = players[0];
 
+    const rodCount =
+      rarity === 'normal' ? player.normalRod :
+      rarity === 'rare' ? player.rareRod :
+      rarity === 'hero' ? player.heroRod :
+      player.legendaryRod;
+
+    if (rodCount >= 1) {
+      const rodNames: Record<string, string> = {
+        normal: '일반',
+        rare: '희귀',
+        hero: '영웅',
+        legendary: '신화',
+      };
+
+      return new NextResponse(
+        `❌ ${player.displayName}님은 이미 ${rodNames[rarity!]} 낚싯대를 보유하고 있습니다. 동일 장비는 1개만 선물할 수 있습니다.`
+      );
+    }
+
     const updated = await prisma.fishPlayer.update({
       where: { id: player.id },
       data:
