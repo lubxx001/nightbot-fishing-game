@@ -42,3 +42,10 @@ model FishCatch {
   @@index([playerId, soldAt])
   @@index([fishId])
 }
+
+model GameSetting {
+  room              String   @id
+  mythicRodLevel    Int      @default(0)
+  lastEnhancementAt DateTime?
+  updatedAt         DateTime @updatedAt
+}

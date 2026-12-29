@@ -20,8 +20,17 @@ const rodProbabilities: Record<RodRarity, number[]> = {
 
 const rarities: Rarity[] = ['일반', '희귀', '영웅', '전설'];
 
-export function rollFish(rod: RodRarity = 'normal') {
-  const probabilities = rodProbabilities[rod] || rodProbabilities.normal;
+export function rollFish(
+  rod: RodRarity = 'normal',
+  mythicLevel = 0
+) {
+  const probabilities = [...(rodProbabilities[rod] || rodProbabilities.normal)];
+
+  if (rod === 'legendary') {
+    const level = Math.max(0, Math.min(12, mythicLevel));
+    probabilities[0] -= level;
+    probabilities[3] += level;
+  }
   const n = Math.random() * 100;
 
   let total = 0;

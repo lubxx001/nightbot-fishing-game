@@ -65,7 +65,11 @@ export async function GET(req: NextRequest) {
         'normal';
 
       // 선택한 낚싯대의 확률로 물고기 획득
-      const caught = rollFish(rod);
+      const setting = await tx.gameSetting.findUnique({
+      where: { room: user.room },
+    });
+
+    const caught = rollFish(rod, setting?.mythicRodLevel ?? 0);
 
       await tx.fishPlayer.update({
         where: { id: player.id },
