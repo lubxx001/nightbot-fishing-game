@@ -146,6 +146,15 @@ export default function AdminPage() {
         ))}
       </div>
 
+      <h2 style={{ marginTop: 28 }}>🔎 실제 계정 검색</h2>
+      <button
+        disabled={loading}
+        onClick={() => run('searchPlayers')}
+        style={{ ...buttonStyle, width: '100%', background: '#2563eb' }}
+      >
+        🔎 입력한 닉네임으로 실제 계정 검색
+      </button>
+
       <h2 style={{ marginTop: 28 }}>💰 실제 계정 포인트 지급</h2>
       <div style={{
         display: 'grid',
