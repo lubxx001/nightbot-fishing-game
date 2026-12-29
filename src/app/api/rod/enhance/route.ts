@@ -40,14 +40,23 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const candidates = await tx.fishPlayer.findMany({
-        where: {
-          displayName: { equals: `@${target}`, mode: 'insensitive' },
-        },
-        take: 50,
-      });
-
-      const players = candidates;
+      const players = targetName
+        ? await tx.fishPlayer.findMany({
+            where: {
+              displayName: { equals: `@${target}`, mode: 'insensitive' },
+              NOT: [
+                { playerKey: { startsWith: 'admin-test:' } },
+                { playerKey: { startsWith: 'staff1:' } },
+                { playerKey: { startsWith: 'staff2:' } },
+                { playerKey: { startsWith: 'staff3:' } },
+              ],
+            },
+            take: 2,
+          })
+        : await tx.fishPlayer.findMany({
+            where: { playerKey: user.key },
+            take: 1,
+          });
 
       if (players.length === 0) {
         return '대상 시청자를 찾을 수 없습니다.';
