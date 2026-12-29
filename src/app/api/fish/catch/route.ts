@@ -94,11 +94,12 @@ export async function GET(req: NextRequest) {
 
     const { caught, rod } = result;
 
+    // 낚싯대 표시 이름
     const rodNames: Record<RodRarity, string> = {
       normal: '일반',
       rare: '희귀',
       hero: '영웅',
-      legendary: '전설',
+      legendary: '신화',
     };
 
     // 물고기 등급별 컬러 이모지
